@@ -61,6 +61,8 @@ LRESULT CALLBACK Toast::windowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         ShowWindow(hwnd, SW_HIDE);
         return 0;
     }
+    // Restoring the main window would bring back a message whose time is over.
+    if (msg == WM_SHOWWINDOW && lp == SW_PARENTOPENING) return 0;
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 

@@ -1,4 +1,4 @@
-Milk Tea Player 1.4.0
+Milk Tea Player 1.4.1
 
 Open files             Ctrl+O, or the folder button (you can pick several)
 Add to the playlist    Drop files or folders on the window

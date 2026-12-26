@@ -4,7 +4,7 @@
 set -eu
 dll=$(realpath "$1"); mkdir -p "$2"; out=$(realpath "$2")
 cd "$(dirname "$0")"
-version=1.4.0
+version=1.4.1
 cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_TOOLCHAIN_FILE="$PWD/mingw-w64.cmake" >/dev/null
 cmake --build build

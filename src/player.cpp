@@ -65,6 +65,9 @@ bool Player::start(HWND owner, UINT message, HWND video, const Options& options)
     api.set_option(mpv_, "wid", MPV_FORMAT_INT64, &wid);
     const std::pair<const char*, const char*> defaults[] = {
         {"config", "no"},          {"hwdec", "auto-safe"},
+        // One thread is enough to feed the graphics card and saves about 20 MB. Decoding
+        // without its help is not affected and still uses all it needs.
+        {"hwdec-threads", "1"},
         {"osc", "no"},             {"input-default-bindings", "no"},
         {"input-vo-keyboard", "no"}, {"idle", "yes"},
         {"keep-open", "yes"},      {"keep-open-pause", "no"},

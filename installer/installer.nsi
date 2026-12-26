@@ -5,7 +5,7 @@ SetCompressor /SOLID lzma
 !include "MUI2.nsh"
 
 !define NAME "Milk Tea Player"
-!define VERSION "1.4.0"
+!define VERSION "1.4.1"
 ; The manual had this name up to version 1.3.
 !define OLD_MANUAL "${U+306F}${U+3058}${U+3081}${U+306B}.txt"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\MilkTeaPlayer"
@@ -16,7 +16,7 @@ InstallDir "$LOCALAPPDATA\Programs\MilkTeaPlayer"
 InstallDirRegKey HKCU "${UNINSTALL_KEY}" "InstallLocation"
 RequestExecutionLevel user
 ManifestDPIAware true
-VIProductVersion "1.4.0.0"
+VIProductVersion "1.4.1.0"
 VIAddVersionKey /LANG=1033 "ProductName" "${NAME}"
 VIAddVersionKey /LANG=1033 "FileDescription" "${NAME} Setup"
 VIAddVersionKey /LANG=1033 "FileVersion" "${VERSION}"

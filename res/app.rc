@@ -4,8 +4,8 @@
 1 RT_MANIFEST "app.manifest"
 
 1 VERSIONINFO
-FILEVERSION 1,4,0,0
-PRODUCTVERSION 1,4,0,0
+FILEVERSION 1,4,1,0
+PRODUCTVERSION 1,4,1,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -15,8 +15,8 @@ BEGIN
     BEGIN
       VALUE "FileDescription", "Milk Tea Player"
       VALUE "ProductName", "Milk Tea Player"
-      VALUE "FileVersion", "1.4.0"
-      VALUE "ProductVersion", "1.4.0"
+      VALUE "FileVersion", "1.4.1"
+      VALUE "ProductVersion", "1.4.1"
       VALUE "OriginalFilename", "MilkTeaPlayer.exe"
       VALUE "LegalCopyright", "GPL-3.0-or-later"
     END
