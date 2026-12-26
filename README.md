@@ -5,6 +5,17 @@ Playback is handled by [libmpv](https://mpv.io/).
 
 ![The player with a video and the playlist](docs/main.jpg)
 
+## Download
+
+Get the installer (`setup.exe`) or the zip from
+[Releases](https://github.com/usagi-f/MilkTeaPlayer/releases/latest). It runs on 64-bit
+Windows 10 (1903 or later) and Windows 11, and no codecs or other software are needed.
+
+The files are not signed, so Windows may show a warning the first time. Choose "More info",
+then "Run anyway".
+
+## Features
+
 - Plays MP4, MKV, AVI, WebM, MP3, FLAC and other common formats without extra codecs
 - Playlist with drag and drop, reordering and continuous playback; it can have its own window
 - Volume up to 200%, in steps of 5% with the mouse wheel
@@ -37,8 +48,7 @@ Playback is handled by [libmpv](https://mpv.io/).
 
 The interface is in Japanese on a Japanese Windows and in English on any other.
 
-See [MANUAL.txt](MANUAL.txt) for the controls. Runs on 64-bit Windows 10 (1903 or later) and
-Windows 11.
+See [MANUAL.txt](MANUAL.txt) for the controls.
 
 ## Building (cross-compiling on Ubuntu)
 

@@ -5,9 +5,18 @@ The included libmpv-2.dll
 -------------------------
 mpv v0.42.0-5-g55d3feb45 (GPL build). It contains FFmpeg, libass, libplacebo and
 other libraries.
-  mpv                 https://mpv.io/
-  mpv source          https://github.com/mpv-player/mpv (commit 55d3feb45)
-  FFmpeg              https://ffmpeg.org/
+  mpv                 https://github.com/mpv-player/mpv (commit 55d3feb45)
+  FFmpeg              https://github.com/FFmpeg/FFmpeg (commit 1ddef7d76)
   Build scripts       https://github.com/shinchiro/mpv-winbuild-cmake
+                      (tag 20261108, commit bda10a281)
   Downloaded from     https://sourceforge.net/projects/mpv-player-windows/files/libmpv/
   Original file       mpv-dev-x86_64-20261108-git-55d3feb45c.7z
+
+Source code
+-----------
+Milk Tea Player: https://github.com/usagi-f/MilkTeaPlayer
+libmpv-2.dll: the sources of mpv and FFmpeg and the build scripts are in
+libmpv-source-55d3feb45.zip, next to the downloads of Milk Tea Player at
+https://github.com/usagi-f/MilkTeaPlayer/releases
+The build scripts name the source of every other library in the DLL and download
+it, in its version of the day the DLL was built (2026-11-08).
