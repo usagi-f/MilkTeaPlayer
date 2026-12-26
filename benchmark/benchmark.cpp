@@ -11,6 +11,7 @@
 
 #include <windows.h>
 
+#include <intrin.h>
 #include <timeapi.h>
 
 #include <algorithm>
@@ -34,7 +35,8 @@ struct Player {
     std::wstring name, exe, arguments;
     std::vector<double> window, picture;  // ms from the start of the process
     double memory = 0, cpu = 0;           // MB, percent of the whole processor
-    bool measured = false;
+    double tickCpu = 0;                   // the same from the coarser process times
+    double moving = 0;                    // percent of checks in which the picture had changed
 };
 
 double now() {
@@ -77,6 +79,29 @@ bool showsClip(HWND window) {
     COLORREF c = GetPixel(screen, (r.left + r.right) / 2, (r.top + r.bottom) / 2);
     ReleaseDC(nullptr, screen);
     return c != CLR_INVALID && GetRValue(c) > 180 && GetGValue(c) < 100 && GetBValue(c) > 180;
+}
+
+// A small copy of a part of the picture that changes with every frame of the clip.
+std::vector<uint32_t> pictureSample(HWND window) {
+    constexpr int kColumns = 192, kRows = 32;
+    RECT r;
+    GetWindowRect(window, &r);
+    const int width = r.right - r.left, height = r.bottom - r.top;
+    std::vector<uint32_t> pixels(kColumns * kRows);
+    HDC screen = GetDC(nullptr), memory = CreateCompatibleDC(screen);
+    HBITMAP bitmap = CreateCompatibleBitmap(screen, kColumns, kRows);
+    HGDIOBJ old = SelectObject(memory, bitmap);
+    // Away from the controls of either player, which may move while the picture does not.
+    StretchBlt(memory, 0, 0, kColumns, kRows, screen, r.left + width / 10, r.top + height * 3 / 10,
+               width * 8 / 10, height * 4 / 10, SRCCOPY);
+    SelectObject(memory, old);
+    BITMAPINFO info{};
+    info.bmiHeader = {sizeof info.bmiHeader, kColumns, -kRows, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
+    GetDIBits(screen, bitmap, 0, kRows, pixels.data(), &info, DIB_RGB_COLORS);
+    DeleteObject(bitmap);
+    DeleteDC(memory);
+    ReleaseDC(nullptr, screen);
+    return pixels;
 }
 
 // Playback runs until the object is destroyed. The player is ended without closing it
@@ -151,6 +176,13 @@ public:
         return {};
     }
 
+    // Processor cycles used so far. Unlike the process times, which are counted in
+    // steps of the system timer, these include work that takes less than a step.
+    double cycles() const {
+        ULONG64 value = 0;
+        return QueryProcessCycleTime(process_.hProcess, &value) ? double(value) : 0;
+    }
+
     HWND window = nullptr;
     double windowTime = 0, pictureTime = 0;
 
@@ -166,18 +198,24 @@ void measurePlayback(Player& player, const fs::path& clip) {
     Sleep(kSettle);
     SYSTEM_INFO system;
     GetSystemInfo(&system);
-    const double cpu = playback.usage().cpuTime, start = now();
+    const double cpu = playback.usage().cpuTime, cycles = playback.cycles(), start = now();
+    const double clock = double(__rdtsc());
     double memory = 0;
-    int samples = 0;
+    int samples = 0, changes = 0;
+    std::vector<uint32_t> last = pictureSample(playback.window);
     while (now() - start < kPlayback) {
         Sleep(1000);
         memory += playback.usage().memory;
+        std::vector<uint32_t> picture = pictureSample(playback.window);
+        changes += picture != last;
+        last = std::move(picture);
         ++samples;
     }
-    player.cpu = (playback.usage().cpuTime - cpu) / (now() - start) /
-                 system.dwNumberOfProcessors * 100;
+    const double share = 100.0 / system.dwNumberOfProcessors;
+    player.cpu = (playback.cycles() - cycles) / (double(__rdtsc()) - clock) * share;
+    player.tickCpu = (playback.usage().cpuTime - cpu) / (now() - start) * share;
     player.memory = memory / samples;
-    player.measured = showsClip(playback.window);  // still playing at the end
+    player.moving = 100.0 * changes / samples;
 }
 
 std::wstring readRegistry(HKEY root, const wchar_t* key, const wchar_t* value) {
@@ -216,6 +254,7 @@ std::wstring systemInfo() {
     std::wstring cpu =
         readRegistry(HKEY_LOCAL_MACHINE, L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0",
                      L"ProcessorNameString");
+    cpu.erase(cpu.find_last_not_of(L' ') + 1);
     MEMORYSTATUSEX memory{};
     memory.dwLength = sizeof memory;
     GlobalMemoryStatusEx(&memory);
@@ -259,7 +298,7 @@ std::wstring report(const std::vector<Player>& players) {
     row(L"Until the picture appears",
         [](const Player& p) { return number(median(p.picture) / 1000, 2, L" s"); });
     row(L"Memory while playing", [](const Player& p) { return number(p.memory, 0, L" MB"); });
-    row(L"CPU while playing", [](const Player& p) { return number(p.cpu, 1, L"%"); });
+    row(L"CPU while playing", [](const Player& p) { return number(p.cpu, 2, L"%"); });
     row(L"Size on disk", [](const Player& p) {
         return number(folderSize(fs::path(p.exe).parent_path()), 0, L" MB");
     });
@@ -268,8 +307,12 @@ std::wstring report(const std::vector<Player>& players) {
         out += p.name + L":";
         for (size_t i = 0; i < p.window.size(); ++i)
             out += L" " + number(p.window[i], 0, L"/") + number(p.picture[i], 0, L"");
-        out += p.measured ? L"\r\n" : L" (playback could not be measured)\r\n";
+        out += L"\r\n";
     }
+    out += L"\r\nChecks of the playback (picture moving / CPU from process times)\r\n";
+    for (const Player& p : players)
+        out += p.name + L": " + number(p.moving, 0, L"%") + L" / " + number(p.tickCpu, 2, L"%") +
+               L"\r\n";
     return out;
 }
 
