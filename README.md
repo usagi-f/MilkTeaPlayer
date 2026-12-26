@@ -50,6 +50,28 @@ The interface is in Japanese on a Japanese Windows and in English on any other.
 
 See [MANUAL.txt](MANUAL.txt) for the controls.
 
+## Benchmark
+
+|  | Milk Tea Player 1.4.0 | VLC 3.0.21 |
+|---|---:|---:|
+| Until the window appears | 0.04 s | 0.13 s |
+| Until the picture appears | 0.42 s | 0.49 s |
+| Memory while playing | 89 MB | 92 MB |
+| CPU while playing | 0.33% | 0.15% |
+| Size on disk | 117 MB | 181 MB |
+
+Measured on 2026-12-26 on one PC: Windows 11 (build 26300), AMD Ryzen 7 7800X3D, 64 GB RAM,
+NVIDIA GeForce RTX 3070 Ti, 3840 x 2160. Other PCs will give other numbers.
+
+- The clip is a 1080p, 30 fps H.264 video. Both players ran with their usual settings.
+- The times count from the start of the program with the clip, and are the median of 7 starts
+  after one warm-up.
+- Memory is the private working set, as in Task Manager. CPU is the share of all 16 logical
+  processors. Both cover 20 seconds of playback in a window of the same size.
+
+The tool is in [benchmark/benchmark.cpp](benchmark/benchmark.cpp);
+`cmake --build build --target benchmark` builds it.
+
 ## Building (cross-compiling on Ubuntu)
 
     sudo apt-get install g++-mingw-w64-x86-64 cmake ninja-build
