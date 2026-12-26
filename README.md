@@ -52,12 +52,12 @@ See [MANUAL.txt](MANUAL.txt) for the controls.
 
 ## Benchmark
 
-|  | Milk Tea Player 1.4.0 | VLC 3.0.21 |
+|  | Milk Tea Player 1.4.1 | VLC 3.0.21 |
 |---|---:|---:|
 | Until the window appears | 0.04 s | 0.13 s |
 | Until the picture appears | 0.42 s | 0.49 s |
-| Memory while playing | 89 MB | 92 MB |
-| CPU while playing | 0.33% | 0.15% |
+| Memory while playing | 70 MB | 92 MB |
+| CPU while playing | 0.16% | 0.15% |
 | Size on disk | 117 MB | 181 MB |
 
 Measured on 2026-12-26 on one PC: Windows 11 (build 26300), AMD Ryzen 7 7800X3D, 64 GB RAM,
