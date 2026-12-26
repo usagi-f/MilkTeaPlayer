@@ -74,7 +74,7 @@ void selectLanguage(const wchar_t* language = nullptr);
     X(kSampleName, L"Video", L"動画")                                                             \
     X(kDefaultApp, L"Default app", L"既定のアプリ")                                               \
     X(kSetDefaultApp, L"Set as default for videos…", L"動画の既定のアプリに設定…")                \
-    X(kDefaultAppHelp, L"You make the choice in Windows Settings",                                \
+    X(kDefaultAppHelp, L"You choose it in Windows Settings",                                      \
       L"選択は Windows の画面で行います")                                                         \
     X(kBrowse, L"Browse…", L"参照…")                                                              \
     X(kOpenFolder, L"Open", L"開く")                                                              \
