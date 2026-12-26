@@ -31,7 +31,7 @@ public:
     // Size of the floating bar, which is drawn a little smaller than the docked one.
     SIZE floatingSize() const;
     void setState(const BarState& state);
-    // Repaints only if something visible has changed.
+    // Repaints what has changed since the last time.
     void refresh();
 
 private:
@@ -42,7 +42,7 @@ private:
             fullscreen, seek, elapsed, total;
     };
 
-    // Everything the picture depends on.
+    // Everything the picture depends on, as it was last drawn or is about to be.
     struct View {
         bool hasFile, hasVideo, paused, muted;
         int volume, seconds, total, seekX;
@@ -58,7 +58,7 @@ private:
     Part hitTest(POINT p) const;
     void dragTo(int x, bool finished);
     void click(Part part);
-    void paint(HDC dc, const RECT& rc);
+    void paint(HDC dc, const RECT& rc, const RECT& dirty);
     void setHot(Part part);
     void moveWithMouse();
     float unit() const;

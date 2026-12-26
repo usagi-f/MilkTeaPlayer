@@ -278,7 +278,7 @@ void onCommand(int id, int code) {
 LRESULT CALLBACK windowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_PAINT:
-        theme::paintBuffered(hwnd, paint);
+        theme::paintBuffered(hwnd, [](HDC dc, const RECT& rc, const RECT&) { paint(dc, rc); });
         return 0;
     case WM_ERASEBKGND:
         return 1;

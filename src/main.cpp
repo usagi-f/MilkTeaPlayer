@@ -38,6 +38,8 @@ constexpr ULONGLONG kOpenBurstMs = 1500;  // files opened together arrive within
 constexpr UINT_PTR kHideTimer = 1;
 constexpr UINT_PTR kBenchTimer = 2;
 constexpr UINT_PTR kProbeTimer = 3;
+constexpr UINT_PTR kPositionTimer = 4;
+constexpr UINT kPositionIntervalMs = 100;
 constexpr UINT kHideDelayMs = 2000;
 constexpr UINT kProbeDelayMs = 400;  // lets playback start first
 constexpr double kSeekStep = 10;
@@ -59,6 +61,7 @@ std::wstring fileName;
 std::wstring errorText;  // shown in place of the hint until something else plays
 bool fullscreen = false;
 bool cursorHidden = false;
+bool followingPosition = false;
 WINDOWPLACEMENT restorePlacement{};
 POINT lastMouse{};
 int wheelRemainder = 0;
@@ -82,6 +85,17 @@ void refreshBars() {
     BarState state{playlist.previous() >= 0, playlist.next() >= 0, settings.playlistVisible};
     dockedBar.setState(state);
     floatingBar.setState(state);
+    // The position is followed only while it is moving and can be seen.
+    bool seen = fullscreen ? IsWindowVisible(floatingBar.window()) : !IsIconic(mainWindow);
+    bool follow = seen && player.hasFile() && !player.paused();
+    if (follow == followingPosition) return;
+    followingPosition = follow;
+    if (follow) {
+        player.updatePosition();
+        SetTimer(mainWindow, kPositionTimer, kPositionIntervalMs, nullptr);
+    } else {
+        KillTimer(mainWindow, kPositionTimer);
+    }
 }
 
 bool panelDocked() {
@@ -226,6 +240,7 @@ void showFloatingBar() {
                  SWP_NOACTIVATE | SWP_SHOWWINDOW);
     setCursorHidden(false);
     SetTimer(mainWindow, kHideTimer, kHideDelayMs, nullptr);
+    refreshBars();
 }
 
 void rememberFloatingBar() {
@@ -242,6 +257,7 @@ void rememberFloatingBar() {
 void hideFloatingBar() {
     KillTimer(mainWindow, kHideTimer);
     ShowWindow(floatingBar.window(), SW_HIDE);
+    refreshBars();
 }
 
 void setFullscreen(bool on) {
@@ -577,6 +593,7 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_SIZE:
         if (videoWindow && wp != SIZE_MINIMIZED) layoutChildren();
+        if (videoWindow) refreshBars();
         return 0;
     case WM_MOVE:
         toast.place();
@@ -615,6 +632,8 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 WindowFromPoint(p) == floatingBar.window()) return 0;
             hideFloatingBar();
             setCursorHidden(GetForegroundWindow() == hwnd);
+        } else if (wp == kPositionTimer) {
+            player.updatePosition();
         } else if (wp == kProbeTimer) {
             KillTimer(hwnd, kProbeTimer);
             probe.start();

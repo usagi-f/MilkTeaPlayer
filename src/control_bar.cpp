@@ -123,7 +123,25 @@ ControlBar::View ControlBar::view() const {
 }
 
 void ControlBar::refresh() {
-    if (IsWindowVisible(hwnd_) && !(view() == shown_)) InvalidateRect(hwnd_, nullptr, FALSE);
+    if (!IsWindowVisible(hwnd_)) return;
+    const View before = std::exchange(shown_, view());
+    if (shown_ == before) return;
+    View progressOnly = before;
+    progressOnly.seconds = shown_.seconds;
+    progressOnly.seekX = shown_.seekX;
+    if (!(shown_ == progressOnly)) {
+        InvalidateRect(hwnd_, nullptr, FALSE);
+        return;
+    }
+    // While playing, this happens many times a second, so only what moved is repainted.
+    const Layout l = layout();
+    if (shown_.seconds != before.seconds) InvalidateRect(hwnd_, &l.elapsed, FALSE);
+    if (shown_.seekX != before.seekX) {
+        const int margin = px(8);  // the knob and the round end of the line
+        RECT moved{l.seek.left + std::min(shown_.seekX, before.seekX) - margin, l.seek.top,
+                   l.seek.left + std::max(shown_.seekX, before.seekX) + margin, l.seek.bottom};
+        InvalidateRect(hwnd_, &moved, FALSE);
+    }
 }
 
 ControlBar::Part ControlBar::hitTest(POINT p) const {
@@ -193,7 +211,10 @@ LRESULT ControlBar::handle(UINT msg, WPARAM wp, LPARAM lp) {
     POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
     switch (msg) {
     case WM_PAINT:
-        theme::paintBuffered(hwnd_, [this](HDC dc, const RECT& rc) { paint(dc, rc); });
+        theme::paintBuffered(hwnd_, [this](HDC dc, const RECT& rc, const RECT& dirty) {
+            if (EqualRect(&rc, &dirty)) shown_ = view();
+            paint(dc, rc, dirty);
+        });
         return 0;
     case WM_ERASEBKGND:
         return 1;
@@ -261,9 +282,10 @@ LRESULT ControlBar::handle(UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(hwnd_, msg, wp, lp);
 }
 
-void ControlBar::paint(HDC dc, const RECT& rc) {
+// Draws at least everything that touches `dirty`, as described by `shown_`.
+void ControlBar::paint(HDC dc, const RECT& rc, const RECT& dirty) {
     using namespace Gdiplus;
-    const View v = shown_ = view();
+    const View& v = shown_;
     const Layout l = layout();
     theme::fill(dc, rc, floating_ ? theme::colors.track : theme::colors.bar);
     if (floating_) {  // leaves a thin outline that sets it off from the picture
@@ -277,7 +299,12 @@ void ControlBar::paint(HDC dc, const RECT& rc) {
     g.SetPixelOffsetMode(PixelOffsetModeHalf);
     const float s = unit();
 
+    auto needed = [&dirty](const RECT& r) {
+        RECT common;
+        return IntersectRect(&common, &r, &dirty) != FALSE;
+    };
     auto button = [&](const RECT& r, Part part, bool enabled, auto draw) {
+        if (!needed(r)) return;
         COLORREF c = !enabled                                              ? theme::colors.track
                      : part == Part::Playlist && v.bar.playlistVisible ? theme::colors.accent
                                                                        : theme::colors.text;
@@ -355,33 +382,38 @@ void ControlBar::paint(HDC dc, const RECT& rc) {
         g.FillEllipse(&brush, x - d / 2, y - d / 2, d, d);
     };
 
-    float seekY = (l.seek.top + l.seek.bottom) / 2.0f;
-    float seekX = float(l.seek.left);
-    fillRound(g, theme::colors.track, seekX, seekY - track / 2, float(l.seek.right - l.seek.left), track);
-    if (v.total > 0) {
-        fillRound(g, theme::colors.accent, seekX, seekY - track / 2, float(v.seekX), track);
-        if (v.hot == Part::Seek || v.drag == Part::Seek)
-            knob(seekX + v.seekX, seekY, theme::colors.text);
+    if (needed(l.seek)) {
+        float seekY = (l.seek.top + l.seek.bottom) / 2.0f;
+        float seekX = float(l.seek.left);
+        fillRound(g, theme::colors.track, seekX, seekY - track / 2, float(l.seek.right - l.seek.left), track);
+        if (v.total > 0) {
+            fillRound(g, theme::colors.accent, seekX, seekY - track / 2, float(v.seekX), track);
+            if (v.hot == Part::Seek || v.drag == Part::Seek)
+                knob(seekX + v.seekX, seekY, theme::colors.text);
+        }
     }
 
-    float volY = (l.volume.top + l.volume.bottom) / 2.0f;
-    float volX = float(l.volume.left);
-    float volW = float(l.volume.right - l.volume.left);
-    float level = volW * v.volume / Player::kMaxVolume;
-    fillRound(g, theme::colors.track, volX, volY - track / 2, volW, track);
-    if (!v.muted) {
-        if (v.volume > 100) fillRound(g, theme::colors.boost, volX, volY - track / 2, level, track);
-        fillRound(g, theme::colors.accent, volX, volY - track / 2, std::min(level, volW / 2), track);
+    if (needed(l.volume)) {
+        float volY = (l.volume.top + l.volume.bottom) / 2.0f;
+        float volX = float(l.volume.left);
+        float volW = float(l.volume.right - l.volume.left);
+        float level = volW * v.volume / Player::kMaxVolume;
+        fillRound(g, theme::colors.track, volX, volY - track / 2, volW, track);
+        if (!v.muted) {
+            if (v.volume > 100) fillRound(g, theme::colors.boost, volX, volY - track / 2, level, track);
+            fillRound(g, theme::colors.accent, volX, volY - track / 2, std::min(level, volW / 2), track);
+        }
+        SolidBrush tick(color(theme::colors.dim));
+        g.FillRectangle(&tick, volX + volW / 2 - s / 2, volY + 7 * s, s, 4 * s);  // 100% mark
+        knob(volX + level, volY, v.muted ? theme::colors.dim : theme::colors.text);
     }
-    SolidBrush tick(color(theme::colors.dim));
-    g.FillRectangle(&tick, volX + volW / 2 - s / 2, volY + 7 * s, s, 4 * s);  // 100% mark
-    knob(volX + level, volY, v.muted ? theme::colors.dim : theme::colors.text);
     g.Flush(FlushIntentionSync);
 
     HFONT font = theme::createFont(px(13));
     HGDIOBJ oldFont = SelectObject(dc, font);
     SetBkMode(dc, TRANSPARENT);
     auto text = [&](RECT r, const std::wstring& t, COLORREF c, UINT align) {
+        if (!needed(r)) return;
         SetTextColor(dc, c);
         DrawTextW(dc, t.c_str(), -1, &r, align | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     };

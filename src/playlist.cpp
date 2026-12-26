@@ -389,7 +389,7 @@ LRESULT Playlist::handle(UINT msg, WPARAM wp, LPARAM lp) {
     POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
     switch (msg) {
     case WM_PAINT:
-        theme::paintBuffered(hwnd_, [this](HDC dc, const RECT& rc) { paint(dc, rc); });
+        theme::paintBuffered(hwnd_, [this](HDC dc, const RECT& rc, const RECT&) { paint(dc, rc); });
         return 0;
     case WM_ERASEBKGND:
         return 1;

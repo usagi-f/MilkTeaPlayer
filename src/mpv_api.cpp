@@ -29,7 +29,8 @@ bool MpvApi::load() {
            get(command_async, "mpv_command_async") &&
            get(wait_event, "mpv_wait_event") &&
            get(set_wakeup_callback, "mpv_set_wakeup_callback") &&
-           get(get_property, "mpv_get_property") && get(hook_add, "mpv_hook_add") &&
+           get(get_property, "mpv_get_property") &&
+           get(get_property_async, "mpv_get_property_async") && get(hook_add, "mpv_hook_add") &&
            get(hook_continue, "mpv_hook_continue");
 }
 

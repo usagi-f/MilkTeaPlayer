@@ -107,7 +107,8 @@ inline void fill(HDC dc, const RECT& r, COLORREF c) {
     FillRect(dc, &r, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
 }
 
-// Handles WM_PAINT by drawing off screen first, so nothing flickers.
+// Handles WM_PAINT by drawing off screen first, so nothing flickers. `draw` gets the
+// client area and the part of it that will be shown.
 template <typename Draw>
 void paintBuffered(HWND hwnd, Draw draw) {
     PAINTSTRUCT ps;
@@ -117,8 +118,10 @@ void paintBuffered(HWND hwnd, Draw draw) {
     HDC mem = CreateCompatibleDC(dc);
     HBITMAP bitmap = CreateCompatibleBitmap(dc, rc.right, rc.bottom);
     HGDIOBJ old = SelectObject(mem, bitmap);
-    draw(mem, rc);
-    BitBlt(dc, 0, 0, rc.right, rc.bottom, mem, 0, 0, SRCCOPY);
+    const RECT& dirty = ps.rcPaint;
+    draw(mem, rc, dirty);
+    BitBlt(dc, dirty.left, dirty.top, dirty.right - dirty.left, dirty.bottom - dirty.top, mem,
+           dirty.left, dirty.top, SRCCOPY);
     SelectObject(mem, old);
     DeleteObject(bitmap);
     DeleteDC(mem);

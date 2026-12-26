@@ -3,6 +3,7 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <memory>
 #include <string>
 #include <utility>
@@ -33,6 +34,9 @@ public:
     bool handleEvents();
 
     void open(const std::wstring& path);
+    // Asks for the current position; handleEvents() receives it. Being told about
+    // every frame instead would cost noticeable processor time.
+    void updatePosition();
     void togglePause();
     void stop();
     void seekTo(double seconds, bool exact);
@@ -66,6 +70,8 @@ private:
     mpv_handle* mpv_ = nullptr;
     HWND owner_ = nullptr;
     UINT message_ = 0;
+    std::atomic<bool> notified_{false};
+    bool positionAsked_ = false;
     bool idle_ = true;
     bool paused_ = false;
     bool ended_ = false;

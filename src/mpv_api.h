@@ -16,6 +16,7 @@ struct MpvApi {
     decltype(&mpv_wait_event) wait_event;
     decltype(&mpv_set_wakeup_callback) set_wakeup_callback;
     decltype(&mpv_get_property) get_property;
+    decltype(&mpv_get_property_async) get_property_async;
     decltype(&mpv_hook_add) hook_add;
     decltype(&mpv_hook_continue) hook_continue;
 

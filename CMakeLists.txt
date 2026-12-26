@@ -25,7 +25,7 @@ endif()
 # Measures the player against VLC: cmake --build build --target benchmark
 add_executable(benchmark EXCLUDE_FROM_ALL benchmark/benchmark.cpp)
 target_compile_definitions(benchmark PRIVATE UNICODE _UNICODE NOMINMAX WINVER=0x0A00 _WIN32_WINNT=0x0A00)
-target_link_libraries(benchmark PRIVATE gdi32 version winmm)
+target_link_libraries(benchmark PRIVATE gdi32 psapi version winmm)
 if(NOT MSVC)
   target_compile_options(benchmark PRIVATE -Wall -Wextra)
   target_link_options(benchmark PRIVATE -municode -static -s)

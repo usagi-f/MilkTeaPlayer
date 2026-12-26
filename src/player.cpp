@@ -11,8 +11,9 @@ namespace {
 constexpr uint64_t kSeekId = 1;
 constexpr uint64_t kSnapshotId = 2;
 constexpr uint64_t kThumbnailId = 3;
+constexpr uint64_t kPositionId = 4;
 
-enum Property : uint64_t { kTimePos = 1, kDuration, kPause, kEof, kIdle, kMute, kVideo };
+enum Property : uint64_t { kDuration = 1, kPause, kEof, kIdle, kMute, kVideo };
 
 // Scales down the picture that "screenshot-raw" returns.
 std::shared_ptr<Gdiplus::Bitmap> makeThumbnail(const mpv_node& result) {
@@ -78,11 +79,11 @@ bool Player::start(HWND owner, UINT message, HWND video, const Options& options)
         mpv_,
         [](void* self) {
             auto* p = static_cast<Player*>(self);
-            PostMessageW(p->owner_, p->message_, 0, 0);
+            // One message covers everything that happens until it is handled.
+            if (!p->notified_.exchange(true)) PostMessageW(p->owner_, p->message_, 0, 0);
         },
         this);
     if (api.initialize(mpv_) < 0) return false;
-    api.observe_property(mpv_, kTimePos, "time-pos", MPV_FORMAT_DOUBLE);
     api.observe_property(mpv_, kDuration, "duration", MPV_FORMAT_DOUBLE);
     api.observe_property(mpv_, kPause, "pause", MPV_FORMAT_FLAG);
     api.observe_property(mpv_, kEof, "eof-reached", MPV_FORMAT_FLAG);
@@ -102,6 +103,7 @@ void Player::shutdown() {
 
 bool Player::handleEvents() {
     bool failed = false;
+    notified_ = false;
     while (mpv_) {
         mpv_event* e = api.wait_event(mpv_, 0);
         if (e->event_id == MPV_EVENT_NONE) break;
@@ -111,16 +113,16 @@ bool Player::handleEvents() {
             double number = p->format == MPV_FORMAT_DOUBLE ? *static_cast<double*>(p->data) : 0;
             bool flag = p->format == MPV_FORMAT_FLAG && *static_cast<int*>(p->data);
             switch (e->reply_userdata) {
-            case kTimePos: position_ = number; break;
             case kDuration: duration_ = number; break;
-            case kPause: paused_ = flag; break;
-            case kEof: ended_ = flag; break;
+            case kPause: paused_ = flag, updatePosition(); break;
+            case kEof: ended_ = flag, updatePosition(); break;
             case kIdle: idle_ = flag; break;
             case kMute: muted_ = flag; break;
             case kVideo: hasVideo_ = flag; break;
             }
         } else if (e->event_id == MPV_EVENT_COMMAND_REPLY && e->reply_userdata == kSeekId) {
             seeking_ = false;
+            updatePosition();
             if (seekQueued_) {
                 seekQueued_ = false;
                 sendSeek(queuedSeek_, queuedExact_);
@@ -139,7 +141,13 @@ bool Player::handleEvents() {
                         makeThumbnail(static_cast<mpv_event_command*>(e->data)->result);
                 break;
             }
+        } else if (e->event_id == MPV_EVENT_GET_PROPERTY_REPLY && e->reply_userdata == kPositionId) {
+            positionAsked_ = false;
+            auto* p = static_cast<mpv_event_property*>(e->data);
+            position_ = e->error >= 0 && p->format == MPV_FORMAT_DOUBLE
+                            ? *static_cast<double*>(p->data) : 0;
         } else if (e->event_id == MPV_EVENT_PLAYBACK_RESTART) {
+            updatePosition();
             mark("playing");
         } else if (e->event_id == MPV_EVENT_END_FILE) {
             auto* end = static_cast<mpv_event_end_file*>(e->data);
@@ -165,6 +173,12 @@ void Player::open(const std::wstring& path) {
     position_ = duration_ = 0;  // belonged to the previous file
     command({"loadfile", toUtf8(path).c_str()});
     setFlag("pause", false);
+}
+
+void Player::updatePosition() {
+    if (!mpv_ || positionAsked_) return;
+    positionAsked_ =
+        api.get_property_async(mpv_, kPositionId, "time-pos", MPV_FORMAT_DOUBLE) >= 0;
 }
 
 void Player::togglePause() {

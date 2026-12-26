@@ -8,11 +8,17 @@
 //   ffmpeg -f lavfi -i testsrc2=s=1920x1080:r=30 -f lavfi -i anullsrc=r=48000:cl=stereo
 //     -vf "drawbox=x=480:y=220:w=960:h=640:color=magenta:t=fill" -t 45 -c:v libx264
 //     -b:v 6M -pix_fmt yuv420p -c:a aac -movflags +faststart clip.mp4
+//
+// With a file variants.txt next to the exe, it compares those instead and shows which
+// threads use the processor. Each line is "name|exe|arguments"; the path of the exe is
+// relative to this folder, and "vlc" stands for the installed VLC.
 
 #include <windows.h>
 
 #include <intrin.h>
+#include <psapi.h>
 #include <timeapi.h>
+#include <tlhelp32.h>
 
 #include <algorithm>
 #include <cstddef>
@@ -20,6 +26,9 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <map>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -183,10 +192,55 @@ public:
         return QueryProcessCycleTime(process_.hProcess, &value) ? double(value) : 0;
     }
 
+    // Cycles used by each thread so far, with a name to recognise it by.
+    using Threads = std::map<DWORD, std::pair<std::wstring, double>>;
+    Threads threads() const {
+        Threads result;
+        HANDLE list = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+        THREADENTRY32 entry{};
+        entry.dwSize = sizeof entry;
+        for (BOOL more = Thread32First(list, &entry); more; more = Thread32Next(list, &entry)) {
+            if (entry.th32OwnerProcessID != process_.dwProcessId) continue;
+            HANDLE thread = OpenThread(THREAD_QUERY_INFORMATION, FALSE, entry.th32ThreadID);
+            if (!thread) continue;
+            ULONG64 value = 0;
+            QueryThreadCycleTime(thread, &value);
+            std::wstring name = entry.th32ThreadID == process_.dwThreadId ? L"main" : L"";
+            if (name.empty()) name = threadName(thread);
+            result[entry.th32ThreadID] = {name, double(value)};
+            CloseHandle(thread);
+        }
+        CloseHandle(list);
+        return result;
+    }
+
     HWND window = nullptr;
     double windowTime = 0, pictureTime = 0;
 
 private:
+    // The name the program gave the thread, or else the file its code is in.
+    std::wstring threadName(HANDLE thread) const {
+        HMODULE kernel = GetModuleHandleW(L"kernel32.dll"), ntdll = GetModuleHandleW(L"ntdll.dll");
+        using Describe = HRESULT(WINAPI*)(HANDLE, PWSTR*);
+        using Query = LONG(WINAPI*)(HANDLE, int, void*, ULONG, ULONG*);
+        static const Describe describe = reinterpret_cast<Describe>(
+            reinterpret_cast<void*>(GetProcAddress(kernel, "GetThreadDescription")));
+        static const Query query = reinterpret_cast<Query>(
+            reinterpret_cast<void*>(GetProcAddress(ntdll, "NtQueryInformationThread")));
+        PWSTR text = nullptr;
+        if (describe && SUCCEEDED(describe(thread, &text)) && text) {
+            std::wstring name = text;
+            LocalFree(text);
+            if (!name.empty()) return name;
+        }
+        void* start = nullptr;
+        wchar_t file[MAX_PATH];
+        if (query && query(thread, 9, &start, sizeof start, nullptr) >= 0 &&
+            GetMappedFileNameW(process_.hProcess, start, file, MAX_PATH))
+            return L"(" + fs::path(file).filename().wstring() + L")";
+        return L"?";
+    }
+
     PROCESS_INFORMATION process_{};
 };
 
@@ -216,6 +270,76 @@ void measurePlayback(Player& player, const fs::path& clip) {
     player.tickCpu = (playback.usage().cpuTime - cpu) / (now() - start) * share;
     player.memory = memory / samples;
     player.moving = 100.0 * changes / samples;
+}
+
+struct Variant {
+    Player player;
+    std::vector<double> cpu, memory, picture;
+    std::map<std::wstring, double> threads;  // percent of one core
+    std::wstring log;
+};
+
+std::vector<Variant> readVariants(const fs::path& folder, const std::wstring& vlc) {
+    std::vector<Variant> variants;
+    std::ifstream file(folder / L"variants.txt");
+    for (std::string line; std::getline(file, line);) {
+        while (!line.empty() && line.back() <= ' ') line.pop_back();
+        std::istringstream parts(line);
+        std::string name, exe, arguments;
+        std::getline(parts, name, '|');
+        std::getline(parts, exe, '|');
+        std::getline(parts, arguments);
+        Variant v;
+        v.player.name.assign(name.begin(), name.end());
+        v.player.arguments.assign(arguments.begin(), arguments.end());
+        v.player.exe = exe == "vlc" ? vlc : (folder / exe).wstring();
+        if (!name.empty() && fs::exists(v.player.exe)) variants.push_back(v);
+    }
+    return variants;
+}
+
+void measureVariant(Variant& v, const fs::path& clip) {
+    Playback playback(v.player, clip);
+    if (!playback.pictureTime) return;
+    v.picture.push_back(playback.pictureTime);
+    ShowWindow(playback.window, SW_RESTORE);
+    SetWindowPos(playback.window, HWND_TOPMOST, 40, 40, kWidth, kHeight, SWP_NOACTIVATE);
+    Sleep(4000);
+    const Playback::Threads before = playback.threads();
+    const double cycles = playback.cycles(), clock = double(__rdtsc());
+    Sleep(10000);
+    const double used = playback.cycles() - cycles, elapsed = double(__rdtsc()) - clock;
+    v.memory.push_back(playback.usage().memory);
+    v.cpu.push_back(100 * used / elapsed);
+    for (const auto& [id, thread] : playback.threads()) {
+        auto old = before.find(id);
+        double start = old == before.end() ? 0 : old->second.second;
+        v.threads[thread.first] += 100 * (thread.second - start) / elapsed;
+    }
+}
+
+// Notes which decoder and output mpv chose. Only these lines are kept from its log.
+void readChoices(Variant& v, const fs::path& clip, const fs::path& folder) {
+    const fs::path log = folder / L"mpv.log";
+    Player player = v.player;
+    player.arguments += L" \"--log-file=" + log.wstring() + L"\" --msg-level=all=v";
+    {
+        Playback playback(player, clip);
+        Sleep(1000);
+    }
+    std::ifstream file(log);
+    for (std::string line; std::getline(file, line);)
+        for (const char* key : {"Using hardware decoding", "Using software decoding", "VO: [",
+                                "AO: [", "Selected swapchain format", "Queried output"}) {
+            size_t at = line.find(key);
+            if (at == std::string::npos) continue;
+            std::string part = line.substr(at, 110);
+            while (!part.empty() && part.back() <= ' ') part.pop_back();
+            v.log += L"    " + std::wstring(part.begin(), part.end()) + L"\r\n";
+        }
+    file.close();
+    std::error_code error;
+    fs::remove(log, error);
 }
 
 std::wstring readRegistry(HKEY root, const wchar_t* key, const wchar_t* value) {
@@ -316,6 +440,39 @@ std::wstring report(const std::vector<Player>& players) {
     return out;
 }
 
+std::wstring compareVariants(std::vector<Variant>& variants, const fs::path& clip,
+                             const fs::path& folder) {
+    constexpr int kPasses = 2;
+    for (int pass = 0; pass < kPasses; ++pass)
+        for (size_t i = 0; i < variants.size(); ++i) {
+            wprintf(L"\rPlaying: %d of %d ", int(pass * variants.size() + i + 1),
+                    int(kPasses * variants.size()));
+            measureVariant(variants[i], clip);
+            Sleep(700);
+        }
+    for (Variant& v : variants)
+        if (v.player.arguments.find(L"--no-one-instance") == std::wstring::npos)
+            readChoices(v, clip, folder);
+
+    std::wstring out = systemInfo() + L"\r\n\r\nCPU in percent of ONE core, each pass\r\n";
+    for (const Variant& v : variants) {
+        out += v.player.name + L":";
+        for (size_t i = 0; i < v.cpu.size(); ++i)
+            out += L"  " + number(v.cpu[i], 2, L"%") + L" / " + number(v.memory[i], 0, L" MB") +
+                   L" / " + number(v.picture[i], 0, L" ms");
+        out += v.cpu.empty() ? L"  no picture\r\n" : L"\r\n";
+    }
+    for (const Variant& v : variants) {
+        out += L"\r\n" + v.player.name + L"\r\n" + v.log;
+        std::vector<std::pair<double, std::wstring>> threads;
+        for (const auto& [name, cpu] : v.threads) threads.push_back({cpu / kPasses, name});
+        std::sort(threads.rbegin(), threads.rend());
+        for (size_t i = 0; i < threads.size() && i < 9 && threads[i].first >= 0.01; ++i)
+            out += L"    " + number(threads[i].first, 2, L"%  ") + threads[i].second + L"\r\n";
+    }
+    return out;
+}
+
 void save(const std::wstring& text, const fs::path& file) {
     int size = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, nullptr, 0, nullptr, nullptr);
     std::string utf8(size, '\0');
@@ -356,10 +513,11 @@ int wmain(int argc, wchar_t** argv) {
     std::wstring vlc = argc > 1 ? argv[1] : readRegistry(HKEY_LOCAL_MACHINE,
                                                          L"SOFTWARE\\VideoLAN\\VLC", L"InstallDir");
     if (vlc.empty()) vlc = L"C:\\Program Files\\VideoLAN\\VLC";
+    std::vector<Variant> variants = readVariants(folder, (fs::path(vlc) / L"vlc.exe").wstring());
     if (fs::exists(fs::path(vlc) / L"vlc.exe"))
         players.push_back({L"VLC", (fs::path(vlc) / L"vlc.exe").wstring(),
                            L"--no-one-instance --no-qt-privacy-ask --no-qt-recentplay", {}, {}});
-    else
+    else if (variants.empty())
         wprintf(L"VLC was not found, so only Milk Tea Player is measured.\n");
 
     // A player that is already open would take over the file.
@@ -369,7 +527,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     wprintf(L"This takes about %d minutes. Windows open and close by themselves.\n"
             L"Please do not use the mouse or keyboard until it is finished.\n\n",
-            players.size() > 1 ? 2 : 1);
+            !variants.empty() ? 1 + int(variants.size() * 36) / 60 : players.size() > 1 ? 2 : 1);
 
     // Downloaded files are checked again on every start; an installed player's are not.
     std::error_code error;
@@ -378,6 +536,12 @@ int wmain(int argc, wchar_t** argv) {
 
     timeBeginPeriod(1);
     SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED);
+    if (!variants.empty()) {
+        std::wstring text = compareVariants(variants, clip, folder);
+        save(text, folder / L"results.txt");
+        wprintf(L"\n\n%ls", text.c_str());
+        return finish(L"Finished. The results are in results.txt and on the clipboard.", 0);
+    }
     for (int i = 0; i <= kStarts; ++i) {
         wprintf(L"\rStarting the players: %d of %d", i + 1, kStarts + 1);
         for (Player& p : players) {
