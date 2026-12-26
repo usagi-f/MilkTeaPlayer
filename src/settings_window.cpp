@@ -9,6 +9,7 @@
 
 #include "registration.h"
 #include "snapshot.h"
+#include "strings.h"
 #include "theme.h"
 
 namespace {
@@ -22,17 +23,17 @@ enum Id : int { kFolder = 200, kBrowse, kOpenFolder, kPattern, kDefaultApp, kThe
 
 struct Label {
     int x, y, width;
-    const wchar_t* text;
+    const wchar_t* const& text;  // filled in once the language is known
     bool heading;
 };
-constexpr Label kLabels[] = {
-    {24, 18, 500, L"テーマ", true},
-    {24, 206, 500, L"スナップショット", true},
-    {24, 240, 90, L"保存先", false},
-    {24, 280, 90, L"形式", false},
-    {24, 320, 90, L"ファイル名", false},
-    {116, 350, 420, L"{name}＝動画のファイル名、{number}＝撮るたびに増える番号", false},
-    {24, 412, 500, L"既定のアプリ", true},
+const Label kLabels[] = {
+    {24, 18, 500, str::kTheme, true},
+    {24, 206, 500, str::kSnapshots, true},
+    {24, 240, 90, str::kSaveTo, false},
+    {24, 280, 90, str::kFormat, false},
+    {24, 320, 90, str::kFileName, false},
+    {116, 350, 420, str::kPatternHelp, false},
+    {24, 412, 500, str::kDefaultApp, true},
 };
 
 HWND window = nullptr;
@@ -122,10 +123,10 @@ void paint(HDC dc, const RECT& rc) {
         text(l.x, l.y, l.width, l.text, l.heading,
              l.heading ? theme::colors.accent : l.y == 350 ? theme::colors.dim : theme::colors.text);
     text(116, 372, 420,
-         L"例: " + snapshot::fileName(patternOrDefault(), L"動画", 1,
-                                     snapshot::kFormats[chosenFormat]),
+         str::kExample + snapshot::fileName(patternOrDefault(), str::kSampleName, 1,
+                                            snapshot::kFormats[chosenFormat]),
          false, theme::colors.dim);
-    text(286, 449, 250, L"選択は Windows の画面で行います", false, theme::colors.dim);
+    text(286, 449, 250, str::kDefaultAppHelp, false, theme::colors.dim);
     SelectObject(dc, old);
     for (int id : {kFolder, kPattern}) {
         RECT r = boxOf(id);
@@ -222,7 +223,7 @@ bool readFolder(std::wstring& folder) {
                                             folder[2] == L'\\') ||
                                            folder.compare(0, 2, L"\\\\") == 0);
     if (!absolute) {
-        showError(L"保存先は C:\\ などから始まるフォルダーで指定してください。");
+        showError(str::kFullPathNeeded);
         SetFocus(GetDlgItem(window, kFolder));
     }
     return absolute;
@@ -231,7 +232,7 @@ bool readFolder(std::wstring& folder) {
 void openFolder() {
     std::wstring folder;
     if (readFolder(folder) && !snapshot::openFolder(window, folder))
-        showError(L"保存先のフォルダーを開けませんでした。");
+        showError(str::kCannotOpenFolder);
 }
 
 void accept() {
@@ -265,7 +266,7 @@ void onCommand(int id, int code) {
         openFolder();
     } else if (id == kDefaultApp) {
         if (!registration::chooseDefaultApp(window))
-            showError(L"Windows の設定を開けませんでした。");
+            showError(str::kWindowsSettingsFailed);
     } else if (id == IDOK) {
         accept();
     } else if (id == IDCANCEL) {
@@ -354,23 +355,24 @@ void settings_window::open(HWND parent, Settings& current, UINT message) {
                             std::max<int>(work.left, work.right - width));
     int y = std::clamp<int>((p.top + p.bottom - height) / 2, work.top,
                             std::max<int>(work.top, work.bottom - height));
-    window = CreateWindowExW(0, kClassName, L"設定 - Milk Tea Player", style, x, y, width, height,
+    window = CreateWindowExW(0, kClassName, str::kSettingsWindow, style, x, y, width, height,
                              parent, nullptr, GetModuleHandleW(nullptr), nullptr);
-    for (int i = 0; i < theme::kPresetCount; ++i)
-        addControl(L"BUTTON", (L"テーマ " + std::to_wstring(i + 1)).c_str(),  // for screen readers
-                   kTheme + i, BS_OWNERDRAW);
+    for (int i = 0; i < theme::kPresetCount; ++i) {
+        std::wstring name = std::wstring(str::kTheme) + L" " + std::to_wstring(i + 1);
+        addControl(L"BUTTON", name.c_str(), kTheme + i, BS_OWNERDRAW);  // for screen readers
+    }
     std::wstring folder =
         current.snapshotFolder.empty() ? snapshot::defaultFolder() : current.snapshotFolder;
     addControl(L"EDIT", folder.c_str(), kFolder, ES_AUTOHSCROLL);
-    addControl(L"BUTTON", L"参照…", kBrowse, BS_OWNERDRAW);
-    addControl(L"BUTTON", L"開く", kOpenFolder, BS_OWNERDRAW);
+    addControl(L"BUTTON", str::kBrowse, kBrowse, BS_OWNERDRAW);
+    addControl(L"BUTTON", str::kOpenFolder, kOpenFolder, BS_OWNERDRAW);
     const wchar_t* formatNames[] = {L"PNG", L"JPEG", L"WebP"};
     for (int i = 0; i < kFormatCount; ++i)
         addControl(L"BUTTON", formatNames[i], kFormat + i, BS_OWNERDRAW);
     addControl(L"EDIT", current.snapshotPattern.c_str(), kPattern, ES_AUTOHSCROLL);
-    addControl(L"BUTTON", L"動画の既定のアプリに設定…", kDefaultApp, BS_OWNERDRAW);
-    addControl(L"BUTTON", L"OK", IDOK, BS_OWNERDRAW);
-    addControl(L"BUTTON", L"キャンセル", IDCANCEL, BS_OWNERDRAW);
+    addControl(L"BUTTON", str::kSetDefaultApp, kDefaultApp, BS_OWNERDRAW);
+    addControl(L"BUTTON", str::kOk, IDOK, BS_OWNERDRAW);
+    addControl(L"BUTTON", str::kCancel, IDCANCEL, BS_OWNERDRAW);
     layout();
     applyColors();
     ShowWindow(window, SW_SHOW);

@@ -1,4 +1,5 @@
 #include "toast.h"
+#include "strings.h"
 
 #include <algorithm>
 
@@ -24,7 +25,7 @@ void addRoundRect(GraphicsPath& path, float x, float y, float w, float h, float 
 const FontFamily& fontFamily() {
     // Never freed: GDI+ is already shut down when static objects are destroyed.
     static const FontFamily* const family = [] {
-        for (const wchar_t* name : {L"Yu Gothic UI", L"Segoe UI"}) {
+        for (const wchar_t* name : {str::kFont, L"Segoe UI"}) {
             auto* f = new FontFamily(name);
             if (f->IsAvailable()) return static_cast<const FontFamily*>(f);
             delete f;
@@ -130,7 +131,7 @@ void Toast::showVolume(int percent, int maximum, bool muted) {
         StringFormat format;
         format.SetLineAlignment(StringAlignmentCenter);
         RectF row(kPadding - 2, 7, width - 2 * kPadding + 4, 32);
-        g.DrawString(muted ? L"ミュート中" : L"音量", -1, &label, row, &format, &dim);
+        g.DrawString(muted ? str::kMuted : str::kVolume, -1, &label, row, &format, &dim);
         format.SetAlignment(StringAlignmentFar);
         g.DrawString((std::to_wstring(percent) + L"%").c_str(), -1, &number, row, &format,
                      muted ? &dim : &text);
@@ -202,7 +203,7 @@ void Toast::showText(const std::wstring& title, const std::wstring& detail, COLO
 }
 
 void Toast::showSnapshot(std::shared_ptr<Bitmap> thumbnail, const std::wstring& path) {
-    showText(L"スナップショットを保存しました", path, theme::colors.text, std::move(thumbnail));
+    showText(str::kSnapshotSaved, path, theme::colors.text, std::move(thumbnail));
 }
 
 void Toast::showError(const std::wstring& title, const std::wstring& detail) {

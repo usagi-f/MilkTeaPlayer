@@ -13,6 +13,8 @@ using std::min;
 }  // namespace Gdiplus
 #include <gdiplus.h>
 
+#include "strings.h"
+
 namespace theme {
 struct Colors {
     bool dark;  // whether title bars and menus are dark as well
@@ -88,7 +90,7 @@ inline Gdiplus::Color color(COLORREF c) {
 inline HFONT createFont(int pixelHeight) {
     return CreateFontW(-pixelHeight, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                        OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH,
-                       L"Yu Gothic UI");
+                       str::kFont);
 }
 
 inline std::wstring formatTime(int s) {

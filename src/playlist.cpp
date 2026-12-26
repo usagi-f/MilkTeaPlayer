@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "media_types.h"
+#include "strings.h"
 #include "theme.h"
 
 namespace {
@@ -296,14 +297,14 @@ void Playlist::showMenu(POINT screen) {
     enum { kPlay = 1, kRemove, kSelectAll, kAdd, kDetach };
     HMENU menu = CreatePopupMenu();
     UINT forSelection = any ? MF_STRING : MF_STRING | MF_GRAYED;
-    AppendMenuW(menu, forSelection, kPlay, L"再生\tEnter");
-    AppendMenuW(menu, forSelection, kRemove, L"一覧から外す\tDelete");
+    AppendMenuW(menu, forSelection, kPlay, str::kPlayItem);
+    AppendMenuW(menu, forSelection, kRemove, str::kRemoveItem);
     AppendMenuW(menu, items_.empty() ? MF_STRING | MF_GRAYED : MF_STRING, kSelectAll,
-                L"すべて選択\tCtrl+A");
+                str::kSelectAll);
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, kAdd, L"ファイルを追加…");
+    AppendMenuW(menu, MF_STRING, kAdd, str::kAddFiles);
     AppendMenuW(menu, MF_STRING, kDetach,
-                detached_ ? L"メインウィンドウに戻す" : L"別ウィンドウに分離");
+                detached_ ? str::kAttach : str::kDetach);
     int chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, screen.x, screen.y, 0,
                                 hwnd_, nullptr);
     DestroyMenu(menu);
@@ -485,7 +486,7 @@ void Playlist::paint(HDC dc, const RECT& rc) {
             text(label, length, item.current ? theme::colors.accent : theme::colors.dim, DT_RIGHT);
             label.right -= size.cx + px(12);
         }
-        text(label, item.failed ? L"再生不可: " + item.name : item.name, c, DT_LEFT);
+        text(label, item.failed ? str::kUnplayable + item.name : item.name, c, DT_LEFT);
     }
     if (dropRow_ >= 0) {
         int y = header + dropRow_ * height - scroll_;
@@ -493,13 +494,13 @@ void Playlist::paint(HDC dc, const RECT& rc) {
     }
     if (items_.empty()) {
         RECT r{px(12), header, rc.right - px(12), rc.bottom};
-        text(r, L"ここにファイルをドロップ", theme::colors.dim, DT_CENTER);
+        text(r, str::kDropHere, theme::colors.dim, DT_CENTER);
     }
 
     // The header is drawn last, over a partly scrolled first row.
     theme::fill(dc, {0, 0, rc.right, header}, theme::colors.bar);
-    std::wstring title = L"プレイリスト";
-    if (count()) title += L"（" + std::to_wstring(count()) + L"）";
+    std::wstring title = str::kPlaylist;
+    if (count()) title += str::kCountStart + std::to_wstring(count()) + str::kCountEnd;
     text({px(12), 0, addButton().left, header}, title, theme::colors.text, DT_LEFT);
     SelectObject(dc, oldFont);
     DeleteObject(font);

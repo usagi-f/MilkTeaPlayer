@@ -1,12 +1,13 @@
-Milk Tea Player は GNU General Public License バージョン3以降（GPL-3.0-or-later）で
-提供されます。全文は LICENSE.txt にあります。無保証です。
+Milk Tea Player is provided under the GNU General Public License, version 3 or
+later (GPL-3.0-or-later). The full text is in LICENSE.txt. There is no warranty.
 
-同梱の libmpv-2.dll
--------------------
-mpv v0.42.0-5-g55d3feb45（GPL版）。FFmpeg、libass、libplacebo などを含みます。
-  mpv               https://mpv.io/
-  mpv のソース      https://github.com/mpv-player/mpv （コミット 55d3feb45）
-  FFmpeg            https://ffmpeg.org/
-  ビルド手順        https://github.com/shinchiro/mpv-winbuild-cmake
-  配布元            https://sourceforge.net/projects/mpv-player-windows/files/libmpv/
-  元のファイル      mpv-dev-x86_64-20261108-git-55d3feb45c.7z
+The included libmpv-2.dll
+-------------------------
+mpv v0.42.0-5-g55d3feb45 (GPL build). It contains FFmpeg, libass, libplacebo and
+other libraries.
+  mpv                 https://mpv.io/
+  mpv source          https://github.com/mpv-player/mpv (commit 55d3feb45)
+  FFmpeg              https://ffmpeg.org/
+  Build scripts       https://github.com/shinchiro/mpv-winbuild-cmake
+  Downloaded from     https://sourceforge.net/projects/mpv-player-windows/files/libmpv/
+  Original file       mpv-dev-x86_64-20261108-git-55d3feb45c.7z

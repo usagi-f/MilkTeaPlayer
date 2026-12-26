@@ -1,0 +1,30 @@
+Milk Tea Player 1.4.0
+
+Open files             Ctrl+O, or the folder button (you can pick several)
+Add to the playlist    Drop files or folders on the window
+Show the playlist      Ctrl+L, or the list button at the bottom right
+Playlist window        The button at the top right of the playlist gives it
+                       its own window; press it again to put it back
+Next, previous         N, P
+Pause, resume          Space
+Volume                 Mouse wheel, or the Up and Down keys
+                       (steps of 5%, up to 200%)
+Mute                   M
+Snapshot               S, or the camera button
+Menu                   Right-click
+Settings               The gear button, or Settings in the menu
+Skip 10 seconds        Left and Right keys
+Full screen            Double-click, or F (Esc to leave)
+                       Drag an empty part of the control bar to move it
+
+In the playlist, double-click or press Enter to play, drag to reorder, and
+press Delete to remove from the list. The files themselves are not deleted.
+
+Settings has the theme, the folder, format and file name of snapshots, and
+the default app. If you use the zip version and made it a default app, run
+"MilkTeaPlayer.exe --unregister" before you delete the folder; this removes
+the registration as well.
+
+Settings are stored in %APPDATA%\MilkTeaPlayer\settings.ini
+
+License: GPL-3.0-or-later (see LICENSE.txt and THIRD-PARTY.txt)

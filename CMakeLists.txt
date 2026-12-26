@@ -1,12 +1,12 @@
 cmake_minimum_required(VERSION 3.20)
-project(MilkTeaPlayer VERSION 1.3.0 LANGUAGES CXX RC)
+project(MilkTeaPlayer VERSION 1.4.0 LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_executable(MilkTeaPlayer WIN32 src/main.cpp src/player.cpp src/control_bar.cpp src/playlist.cpp src/duration_probe.cpp src/mpv_api.cpp src/settings.cpp src/settings_window.cpp
-  src/snapshot.cpp src/registration.cpp src/theme.cpp src/toast.cpp res/app.rc)
+  src/snapshot.cpp src/strings.cpp src/registration.cpp src/theme.cpp src/toast.cpp res/app.rc)
 set_property(SOURCE res/app.rc APPEND PROPERTY OBJECT_DEPENDS
   ${CMAKE_SOURCE_DIR}/res/app.ico ${CMAKE_SOURCE_DIR}/res/app.manifest)
 target_compile_definitions(MilkTeaPlayer PRIVATE UNICODE _UNICODE NOMINMAX WINVER=0x0A00 _WIN32_WINNT=0x0A00)

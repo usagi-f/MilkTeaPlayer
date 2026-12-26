@@ -6,6 +6,7 @@
 #include <string>
 
 #include "media_types.h"
+#include "strings.h"
 
 namespace {
 
@@ -33,14 +34,14 @@ bool registration::add() {
     const std::wstring progId = std::wstring(kClasses) + kProgId;
     const std::wstring capabilities = kCapabilities;
 
-    bool ok = set(progId, nullptr, L"動画ファイル") &&
+    bool ok = set(progId, nullptr, str::kVideoFile) &&
               set(progId + L"\\DefaultIcon", nullptr, path + L",0") &&
               set(progId + L"\\shell\\open", L"FriendlyAppName", kName) &&
               set(progId + L"\\shell\\open\\command", nullptr, command) &&
               set(kApplication, L"FriendlyAppName", kName) &&
               set(std::wstring(kApplication) + L"\\shell\\open\\command", nullptr, command) &&
               set(capabilities, L"ApplicationName", kName) &&
-              set(capabilities, L"ApplicationDescription", L"軽量な音楽・動画プレイヤー") &&
+              set(capabilities, L"ApplicationDescription", str::kDescription) &&
               set(capabilities, L"ApplicationIcon", path + L",0");
     for (const wchar_t* type : kVideoTypes)
         ok = ok && set(capabilities + L"\\FileAssociations", type, kProgId) &&

@@ -20,6 +20,7 @@
 #include "settings.h"
 #include "settings_window.h"
 #include "snapshot.h"
+#include "strings.h"
 #include "theme.h"
 #include "toast.h"
 
@@ -334,7 +335,7 @@ void onPlayerEvents() {
     bool failed = player.handleEvents();
     for (const Player::Snapshot& s : player.takeFinishedSnapshots()) {
         if (s.saved) toast.showSnapshot(s.thumbnail, s.path);
-        else toast.showError(L"スナップショットを保存できませんでした", s.path);
+        else toast.showError(str::kSnapshotFailed, s.path);
     }
     if (shownMuted != player.muted()) {
         shownMuted = player.muted();
@@ -352,7 +353,7 @@ void onPlayerEvents() {
     if ((failed || (player.finished() && !dragging)) && playlist.next() >= 0)
         playItem(playlist.next());
     else if (failed)
-        errorText = L"再生できませんでした: " + fileName;
+        errorText = str::kCannotPlay + fileName;
     if (failed) InvalidateRect(videoWindow, nullptr, TRUE);
     refreshBars();
 }
@@ -387,7 +388,7 @@ void run(Command command) {
     case Command::Snapshot: takeSnapshot(); break;
     case Command::SnapshotFolder:
         if (!snapshot::openFolder(mainWindow, snapshotFolder()))
-            toast.showError(L"保存先のフォルダーを開けませんでした", snapshotFolder());
+            toast.showError(str::kFolderFailed, snapshotFolder());
         break;
     case Command::Fullscreen: setFullscreen(!fullscreen); break;
     case Command::Playlist: togglePlaylist(); break;
@@ -413,27 +414,27 @@ void showMenu(POINT at) {
     };
     auto separator = [menu] { AppendMenuW(menu, MF_SEPARATOR, 0, nullptr); };
     const bool open = player.hasFile();
-    add(Command::PlayPause, open && !player.paused() ? L"一時停止\tSpace" : L"再生\tSpace",
+    add(Command::PlayPause, open && !player.paused() ? str::kPause : str::kPlay,
         open || playlist.count() > 0);
-    add(Command::Stop, L"停止", open);
-    add(Command::Previous, L"前へ\tP", playlist.previous() >= 0);
-    add(Command::Next, L"次へ\tN", playlist.next() >= 0);
-    add(Command::Back, L"10秒戻る\t←", open);
-    add(Command::Forward, L"10秒進む\t→", open);
+    add(Command::Stop, str::kStop, open);
+    add(Command::Previous, str::kPrevious, playlist.previous() >= 0);
+    add(Command::Next, str::kNext, playlist.next() >= 0);
+    add(Command::Back, str::kBack, open);
+    add(Command::Forward, str::kForward, open);
     separator();
-    add(Command::VolumeUp, L"音量を上げる\t↑", player.volume() < Player::kMaxVolume);
-    add(Command::VolumeDown, L"音量を下げる\t↓", player.volume() > 0);
-    add(Command::Mute, L"ミュート\tM", true, player.muted());
+    add(Command::VolumeUp, str::kVolumeUp, player.volume() < Player::kMaxVolume);
+    add(Command::VolumeDown, str::kVolumeDown, player.volume() > 0);
+    add(Command::Mute, str::kMute, true, player.muted());
     separator();
-    add(Command::Snapshot, L"スナップショットを撮る\tS", player.hasVideo());
-    add(Command::SnapshotFolder, L"スナップショットの保存先を開く");
-    add(Command::Fullscreen, L"フルスクリーン\tF", true, fullscreen);
-    add(Command::Playlist, L"プレイリスト\tCtrl+L", true, settings.playlistVisible);
-    add(Command::Detach, L"プレイリストを別ウィンドウに分離", settings.playlistVisible,
+    add(Command::Snapshot, str::kSnapshot, player.hasVideo());
+    add(Command::SnapshotFolder, str::kSnapshotFolder);
+    add(Command::Fullscreen, str::kFullscreen, true, fullscreen);
+    add(Command::Playlist, str::kShowPlaylist, true, settings.playlistVisible);
+    add(Command::Detach, str::kDetachPlaylist, settings.playlistVisible,
         settings.playlistDetached);
     separator();
-    add(Command::Open, L"ファイルを開く…\tCtrl+O");
-    add(Command::Settings, L"設定…");
+    add(Command::Open, str::kOpenFile);
+    add(Command::Settings, str::kOpenSettings);
 
     menuOpen = true;
     setCursorHidden(false);
@@ -529,7 +530,7 @@ void paintVideoArea(HWND hwnd) {
     // Visible only while there is no picture: nothing open, or music.
     std::wstring text = player.hasFile()     ? fileName
                         : !errorText.empty() ? errorText
-                                             : L"ファイルをドロップ、または Ctrl+O で開く";
+                                             : str::kDropOrOpen;
     DrawTextW(dc, text.c_str(), -1, &rc,
               DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
     SelectObject(dc, old);
@@ -776,6 +777,7 @@ void mark(const char* what) {
 }
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
+    str::selectLanguage();
     std::vector<std::wstring> files;
     Player::Options options;
     int argc = 0;
@@ -786,6 +788,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         if (a == L"--register") return registration::add() ? 0 : 1;
         if (a == L"--unregister") return registration::remove(), 0;
         if (a == L"--bench") bench = true;
+        else if (a.rfind(L"--language=", 0) == 0) str::selectLanguage(a.c_str() + eq + 1);
         else if (a.rfind(L"--", 0) == 0 && eq != std::wstring::npos)
             options.emplace_back(toUtf8(a.substr(2, eq - 2)), toUtf8(a.substr(eq + 1)));
         else files.push_back(a);
@@ -822,7 +825,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
                                  CW_USEDEFAULT, 960, 640, nullptr, nullptr, instance, nullptr);
     SetWindowPos(mainWindow, nullptr, 0, 0, px(960), px(640), SWP_NOMOVE | SWP_NOZORDER);
     playlistFrame = CreateWindowExW(WS_EX_ACCEPTFILES, L"MilkTeaPlaylistFrame",
-                                    L"プレイリスト - Milk Tea Player",
+                                    str::kPlaylistWindow,
                                     WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT,
                                     CW_USEDEFAULT, 340, 640, nullptr, nullptr, instance, nullptr);
     theme::applyTitleBar(mainWindow);
@@ -846,7 +849,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     mark("window_shown");
 
     if (!player.start(mainWindow, WM_APP_MPV, videoWindow, options)) {
-        showError(L"libmpv-2.dll を読み込めませんでした。exeと同じフォルダーに置いてください。");
+        showError(str::kNoEngine);
         return 1;
     }
     mark("engine_ready");
