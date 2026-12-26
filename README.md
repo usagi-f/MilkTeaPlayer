@@ -3,12 +3,37 @@
 A lightweight music and video player for Windows, written in C++17 with the Win32 API.
 Playback is handled by [libmpv](https://mpv.io/).
 
+![The player with a video and the playlist](docs/main.jpg)
+
 - Plays MP4, MKV, AVI, WebM, MP3, FLAC and other common formats without extra codecs
 - Playlist with drag and drop, reordering and continuous playback; it can have its own window
 - Volume up to 200%, in steps of 5% with the mouse wheel
 - Snapshots as PNG, JPEG or WebP, with your own folder and file name pattern
 - 24 themes
 - Remembers window positions and sizes, the volume and more
+
+<table>
+  <tr>
+    <td width="340"><a href="docs/snapshot.jpg"><img src="docs/snapshot.jpg" width="320" alt="Snapshots"></a></td>
+    <td><b>Snapshots</b><br>Press S to save the current picture. A preview and the path of the file appear for a moment.</td>
+  </tr>
+  <tr>
+    <td width="340"><a href="docs/settings.jpg"><img src="docs/settings.jpg" width="320" alt="Settings"></a></td>
+    <td><b>Settings</b><br>Pick a theme and see it at once. Choose the folder, format and file name for snapshots.</td>
+  </tr>
+  <tr>
+    <td width="340"><a href="docs/light-theme.jpg"><img src="docs/light-theme.jpg" width="320" alt="Themes"></a></td>
+    <td><b>Themes</b><br>24 of them, dark and light.</td>
+  </tr>
+  <tr>
+    <td width="340"><a href="docs/separate-playlist.png"><img src="docs/separate-playlist.png" width="320" alt="Separate playlist"></a></td>
+    <td><b>Separate playlist</b><br>Give the playlist its own window and place it where you like.</td>
+  </tr>
+  <tr>
+    <td width="340"><a href="docs/full-screen.jpg"><img src="docs/full-screen.jpg" width="320" alt="Full screen"></a></td>
+    <td><b>Full screen</b><br>The control bar floats over the picture. Drag it anywhere; it stays there next time.</td>
+  </tr>
+</table>
 
 The interface is in Japanese on a Japanese Windows and in English on any other.
 
